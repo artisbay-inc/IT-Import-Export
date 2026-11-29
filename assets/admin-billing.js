@@ -106,12 +106,102 @@
     $("#i-name-group").hidden = kind === "car";
     $("#i-make").required = $("#i-model").required = kind === "car";
     $("#i-name").required = kind !== "car";
+    if (kind !== "car") { $("#item-photo-section").hidden = true; $("#item-photo-hint").hidden = true; }
+    else if (openItemId) $("#item-photo-section").hidden = false;
+    else $("#item-photo-hint").hidden = false;
   }
   document.querySelectorAll('input[name="i-kind"]').forEach((r) => r.addEventListener("change", () => {
     setKind(r.value);
     if (!openItemId) $("#i-low").value = r.value === "car" ? "0" : "1";
   }));
   const kindValue = () => document.querySelector('input[name="i-kind"]:checked').value;
+
+  // ── Car photos ─────────────────────────────────────────────────────────
+
+  function renderPhotos(photos) {
+    const grid = $("#item-photos");
+    grid.replaceChildren();
+    if (!photos.length) grid.append(el("p", "cl-muted cl-small", "No photos yet. Cars with photos get far more enquiries."));
+    photos.forEach((p, i) => {
+      const fig = el("figure", "cl-photo");
+      const img = el("img");
+      img.src = p.url;
+      img.alt = `Photo ${i + 1}`;
+      img.loading = "lazy";
+      const bar = el("figcaption");
+      if (i === 0) bar.append(el("span", "cl-badge cl-badge-done", "Main photo"));
+      else {
+        const main = el("button", "cl-linkbtn", "Make main");
+        main.type = "button";
+        main.addEventListener("click", () => photoAction({ do: "main", name: p.name }));
+        bar.append(main);
+      }
+      const remove = el("button", "cl-linkbtn l-remove", "Remove");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        if (remove.dataset.armed) return photoAction({ do: "remove", name: p.name });
+        remove.dataset.armed = "1";
+        remove.textContent = "Click again to remove";
+      });
+      bar.append(remove);
+      fig.append(img, bar);
+      grid.append(fig);
+    });
+  }
+
+  function photoStatus(message, kind = "") {
+    const s = $("#photo-status");
+    s.textContent = message;
+    s.className = "cl-form-status" + (kind ? ` is-${kind}` : "");
+    s.hidden = !message;
+  }
+
+  async function photoAction(data) {
+    try {
+      const { photos } = await ITIE.post("admin_item_photo", { id: openItemId, ...data });
+      renderPhotos(photos);
+      photoStatus("");
+      loadItems();
+      return photos;
+    } catch (err) {
+      photoStatus(err.message, "error");
+      throw err;
+    }
+  }
+
+  // Phone photos are often 4000px and 5 MB: shrink to 1600px JPEG before sending.
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`“${file.name}” is not a picture this browser can open. Use JPG or PNG.`)); };
+      img.src = url;
+    });
+  }
+
+  $("#photo-input").addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    for (let i = 0; i < files.length; i++) {
+      photoStatus(`Uploading photo ${i + 1} of ${files.length}…`);
+      try {
+        await photoAction({ do: "add", data: await shrink(files[i]) });
+      } catch (err) {
+        photoStatus(err.message, "error");
+        return;
+      }
+    }
+    photoStatus(files.length > 1 ? `${files.length} photos added.` : "Photo added.", "ok");
+  });
 
   // ── Inventory ──────────────────────────────────────────────────────────
 
@@ -139,8 +229,14 @@
         qty.append(String(it.quantity));
         if (it.quantity <= 0) qty.append(" ", el("span", "cl-badge cl-badge-void", "Out"));
         else if (it.quantity <= it.low_stock) qty.append(" ", el("span", "cl-badge cl-badge-overdue", "Low"));
+        const name = el("span", "cl-td-name", it.name);
+        if (it.kind === "car") {
+          name.append(" ", it.show_on_site && it.quantity > 0
+            ? el("span", "cl-badge cl-badge-done", "On website")
+            : el("span", "cl-badge cl-badge-void", "Not on website"));
+        }
         row.append(
-          el("span", "cl-td-name", it.name),
+          name,
           el("span", "", it.sku || "—"),
           el("span", "", itemDetails(it) || "—"),
           qty,
@@ -180,6 +276,9 @@
     $("#item-meta").textContent = "";
     $("#i-qty-group").hidden = false;
     $("#item-stock-section").hidden = true;
+    $("#item-photo-section").hidden = true;
+    $("#item-photo-hint").hidden = false;
+    $("#i-show").checked = true; // a new car goes on the website unless switched off
     $("#item-save").textContent = "Add item";
     openDrawer($("#item-drawer"));
   });
@@ -202,6 +301,16 @@
       $("#i-chassis").value = item.chassis_no;
       $("#i-color").value = item.color;
       $("#i-condition").value = item.condition;
+      $("#i-body").value = item.body_type || "";
+      $("#i-trans").value = item.transmission || "";
+      $("#i-fuel").value = item.fuel || "";
+      $("#i-desc").value = item.description || "";
+      $("#i-show").checked = !!Number(item.show_on_site);
+      const isCar = item.kind === "car";
+      $("#item-photo-section").hidden = !isCar;
+      $("#item-photo-hint").hidden = true;
+      $("#photo-status").hidden = true;
+      if (isCar) renderPhotos(item.photos || []);
       $("#i-sku").value = item.sku;
       $("#i-category").value = item.category;
       $("#i-price").value = plain(item.price_cents);
@@ -244,6 +353,11 @@
       chassis_no: val("#i-chassis"),
       color: val("#i-color"),
       condition: $("#i-condition").value,
+      body_type: $("#i-body").value,
+      transmission: $("#i-trans").value,
+      fuel: $("#i-fuel").value,
+      description: $("#i-desc").value,
+      show_on_site: $("#i-show").checked,
       sku: val("#i-sku"),
       category: val("#i-category"),
       price: val("#i-price"),
@@ -546,7 +660,7 @@
   const KINDS = [["percent_value", "% of the car's value"], ["percent_running", "% of value + charges above"], ["fixed", "Fixed amount"]];
   const RATE_CODES = ["JPY", "USD", "ZAR", "EUR"];
 
-  function calcLine(l = { label: "", kind: "percent_value", rate: "", amount_cents: 0 }) {
+  function calcLine(l = { label: "", kind: "percent_value", rate: "", amount_cents: 0, note: "" }) {
     const row = el("div", "cl-line cl-calc-line");
     const label = el("input", "k-label");
     label.type = "text"; label.maxLength = 120; label.placeholder = "Charge name, e.g. Customs duty"; label.required = true;
@@ -574,7 +688,13 @@
     remove.addEventListener("click", () => { row.remove(); calcPreview(); });
     const nums = el("div", "cl-calc-nums");
     nums.append(kind, amount, unit, up, remove);
-    row.append(label, nums);
+    const note = el("input", "k-note");
+    note.type = "text"; note.maxLength = 300;
+    note.placeholder = "What's included (optional), e.g. port handling, documents, inspection";
+    note.setAttribute("aria-label", "What this charge includes");
+    note.value = l.note || "";
+    note.addEventListener("input", calcPreview);
+    row.append(label, nums, note);
     $("#calc-lines").append(row);
     sync();
   }
@@ -583,7 +703,7 @@
     return [...document.querySelectorAll("#calc-lines .cl-calc-line")].map((r) => {
       const kind = $(".k-kind", r).value;
       const raw = $(".k-amount", r).value.trim();
-      return { label: $(".k-label", r).value.trim(), kind, raw,
+      return { label: $(".k-label", r).value.trim(), note: $(".k-note", r).value.trim(), kind, raw,
         rate: kind === "fixed" ? 0 : raw, amount: kind === "fixed" ? raw : "",
         amount_cents: kind === "fixed" ? (toCents(raw) ?? 0) : 0 };
     });
@@ -638,7 +758,7 @@
   handle($("#calc-form"), async () => {
     const lines = readCalcLines().filter((l) => l.label || l.raw);
     await ITIE.post("admin_calculator_save", {
-      lines: lines.map(({ label, kind, rate, amount }) => ({ label, kind, rate, amount })),
+      lines: lines.map(({ label, note, kind, rate, amount }) => ({ label, note, kind, rate, amount })),
       rates: calcRates(),
       note: $("#calc-note").value,
       enabled: $("#calc-enabled").checked,

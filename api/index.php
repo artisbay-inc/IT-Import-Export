@@ -25,6 +25,38 @@ if ($action === 'session' && $method === 'GET') {
     respond(['user' => $user ? public_user($user) : null, 'csrf' => $_SESSION['csrf']]);
 }
 
+// Public: cars shown on the Vehicles page (in stock and switched on in the admin).
+if ($action === 'cars' && $method === 'GET') {
+    $rows = db()->query("SELECT * FROM items WHERE kind = 'car' AND show_on_site = 1 AND quantity > 0 ORDER BY updated_at DESC LIMIT 500")->fetchAll();
+    $cars = array_map(fn ($c) => [
+        'id' => (int) $c['id'], 'make' => $c['make'], 'model' => $c['model'], 'grade' => $c['grade'],
+        'year' => $c['year'] === null ? null : (int) $c['year'],
+        'mileage_km' => $c['mileage_km'] === null ? null : (int) $c['mileage_km'],
+        'engine_cc' => $c['engine_cc'] === null ? null : (int) $c['engine_cc'],
+        'color' => $c['color'], 'condition' => $c['condition'], 'body_type' => $c['body_type'],
+        'transmission' => $c['transmission'], 'fuel' => $c['fuel'], 'description' => $c['description'],
+        'price_cents' => (int) $c['price_cents'],
+        'photos' => array_map('photo_url', item_photos($c)),
+        'added' => (int) $c['created_at'],
+    ], $rows);
+    header('Cache-Control: no-cache');
+    respond(['cars' => $cars, 'currency' => business()['currency']]);
+}
+
+// Public: one car photo.
+if ($action === 'photo' && $method === 'GET') {
+    $name = (string) ($_GET['f'] ?? '');
+    $path = photo_dir() . '/' . $name;
+    if (!valid_photo_name($name) || !is_file($path)) { http_response_code(404); exit; }
+    $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    header('Content-Type: ' . $types[pathinfo($name, PATHINFO_EXTENSION)]);
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: public, max-age=31536000, immutable'); // names never change
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
+}
+
 if ($method !== 'POST') fail(405, 'Method not allowed.');
 require_csrf();
 
@@ -450,6 +482,7 @@ switch ($action) {
         if (!$item) fail(404, 'Item not found.');
         $moves = db()->prepare('SELECT change, quantity_after, reason, created_at FROM stock_moves WHERE item_id = ? ORDER BY id DESC LIMIT 50');
         $moves->execute([$id]);
+        $item['photos'] = array_map(fn ($p) => ['name' => $p, 'url' => photo_url($p)], item_photos($item));
         respond(['item' => $item, 'moves' => $moves->fetchAll()]);
     }
 
@@ -460,7 +493,9 @@ switch ($action) {
         $price = money_cents(body()['price'] ?? '');
         $low = int_field('low_stock') ?? 1;
         $car = ['make' => field('make', 60), 'model' => field('model', 60), 'grade' => field('grade', 60),
-            'chassis_no' => strtoupper(field('chassis_no', 40)), 'color' => field('color', 40), 'condition' => field('condition', 20)];
+            'chassis_no' => strtoupper(field('chassis_no', 40)), 'color' => field('color', 40), 'condition' => field('condition', 20),
+            'body_type' => field('body_type', 20), 'transmission' => field('transmission', 20), 'fuel' => field('fuel', 20),
+            'description' => text_field('description', 2000)];
         $year = int_field('year');
         $km = int_field('mileage_km');
         $cc = int_field('engine_cc');
@@ -470,6 +505,9 @@ switch ($action) {
             if ($km !== null && ($km < 0 || $km > 2000000)) fail(422, 'Mileage must be between 0 and 2,000,000 km.');
             if ($cc !== null && ($cc < 0 || $cc > 20000)) fail(422, 'Engine size must be between 0 and 20,000 cc.');
             if (!in_array($car['condition'], ['', 'good', 'very_good', 'excellent'], true)) fail(422, 'Choose the condition: good, very good or excellent.');
+            if (!in_array($car['body_type'], ['', 'suv', 'sedan', 'hatchback', 'bakkie', 'van', 'wagon', 'coupe', 'truck', 'bus', 'other'], true)) fail(422, 'Choose a body type from the list.');
+            if (!in_array($car['transmission'], ['', 'automatic', 'manual'], true)) fail(422, 'Choose automatic or manual.');
+            if (!in_array($car['fuel'], ['', 'petrol', 'diesel', 'hybrid', 'electric'], true)) fail(422, 'Choose the fuel from the list.');
             $name = trim(implode(' ', array_filter([$year ? (string) $year : '', $car['make'], $car['model'], $car['grade']])));
             $category = field('category', 60) ?: 'Vehicles';
         } else {
@@ -484,7 +522,9 @@ switch ($action) {
         $cols = ['kind' => $kind, 'name' => $name, 'sku' => field('sku', 60), 'category' => $category, 'price_cents' => $price,
             'low_stock' => $low, 'notes' => text_field('notes', 2000), 'make' => $car['make'], 'model' => $car['model'],
             'grade' => $car['grade'], 'year' => $year, 'mileage_km' => $km, 'engine_cc' => $cc, 'chassis_no' => $car['chassis_no'],
-            'color' => $car['color'], 'condition' => $car['condition'], 'updated_at' => time()];
+            'color' => $car['color'], 'condition' => $car['condition'], 'body_type' => $car['body_type'],
+            'transmission' => $car['transmission'], 'fuel' => $car['fuel'], 'description' => $car['description'],
+            'show_on_site' => $kind === 'car' && !empty(body()['show_on_site']) ? 1 : 0, 'updated_at' => time()];
         if ($car['chassis_no'] !== '') {
             $dupe = db()->prepare('SELECT name FROM items WHERE chassis_no = ? AND id <> ?');
             $dupe->execute([$car['chassis_no'], $id]);
@@ -526,10 +566,41 @@ switch ($action) {
 
     case 'admin_item_delete': {
         require_admin();
+        $id = (int) (body()['id'] ?? 0);
+        $get = db()->prepare('SELECT photos FROM items WHERE id = ?');
+        $get->execute([$id]);
+        $photos = item_photos(['photos' => (string) $get->fetchColumn()]);
         $stmt = db()->prepare('DELETE FROM items WHERE id = ?');
-        $stmt->execute([(int) (body()['id'] ?? 0)]);
+        $stmt->execute([$id]);
         if (!$stmt->rowCount()) fail(404, 'Item not found.');
+        foreach ($photos as $p) delete_photo_file($p);
         respond([]);
+    }
+
+    // Photos: add one, remove one, or make one the main photo (first in the list).
+    case 'admin_item_photo': {
+        require_admin();
+        $id = (int) (body()['id'] ?? 0);
+        $get = db()->prepare('SELECT * FROM items WHERE id = ?');
+        $get->execute([$id]);
+        $item = $get->fetch();
+        if (!$item) fail(404, 'Item not found.');
+        $photos = item_photos($item);
+        $do = body()['do'] ?? '';
+        $name = is_string(body()['name'] ?? null) ? body()['name'] : '';
+        if ($do === 'add') {
+            if (count($photos) >= PHOTOS_PER_CAR) fail(422, 'A car can have up to ' . PHOTOS_PER_CAR . ' photos. Remove one first.');
+            $photos[] = save_photo(is_string(body()['data'] ?? null) ? body()['data'] : '');
+        } elseif ($do === 'remove' && in_array($name, $photos, true)) {
+            $photos = array_values(array_diff($photos, [$name]));
+            delete_photo_file($name);
+        } elseif ($do === 'main' && in_array($name, $photos, true)) {
+            $photos = array_values([$name, ...array_diff($photos, [$name])]);
+        } else {
+            fail(422, 'That photo is no longer on this item.');
+        }
+        db()->prepare('UPDATE items SET photos = ?, updated_at = ? WHERE id = ?')->execute([json_encode($photos), time(), $id]);
+        respond(['photos' => array_map(fn ($p) => ['name' => $p, 'url' => photo_url($p)], $photos)]);
     }
 
     // ── Admin: invoices ────────────────────────────────────────────────────
@@ -724,7 +795,7 @@ switch ($action) {
     case 'calculator': {
         // Public: the rates customers use on /calculator.
         $enabled = setting('calc_enabled', '0') === '1';
-        $lines = $enabled ? db()->query('SELECT label, kind, rate, amount_cents FROM calc_lines ORDER BY position, id')->fetchAll() : [];
+        $lines = $enabled ? db()->query('SELECT label, kind, rate, amount_cents, note FROM calc_lines ORDER BY position, id')->fetchAll() : [];
         respond([
             'enabled' => $enabled && count($lines) > 0,
             'lines' => $lines,
@@ -738,7 +809,7 @@ switch ($action) {
         require_admin();
         respond([
             'enabled' => setting('calc_enabled', '0') === '1',
-            'lines' => db()->query('SELECT label, kind, rate, amount_cents FROM calc_lines ORDER BY position, id')->fetchAll(),
+            'lines' => db()->query('SELECT label, kind, rate, amount_cents, note FROM calc_lines ORDER BY position, id')->fetchAll(),
             'currency' => business()['currency'],
             'rates' => json_decode(setting('calc_rates', '{}'), true) ?: (object) [],
             'note' => setting('calc_note', ''),
@@ -755,15 +826,16 @@ switch ($action) {
             $label = is_array($l) && is_string($l['label'] ?? null) ? mb_substr(trim($l['label']), 0, 120) : '';
             $kind = $l['kind'] ?? '';
             if ($label === '') fail(422, "Charge $n needs a name.");
+            $note = is_array($l) && is_string($l['note'] ?? null) ? mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $l['note']) ?? ''), 0, 300) : '';
             if (!in_array($kind, ['percent_value', 'percent_running', 'fixed'], true)) fail(422, "Charge $n: choose how it is worked out.");
             if ($kind === 'fixed') {
                 $amount = money_cents($l['amount'] ?? '');
                 if ($amount === null) fail(422, "Charge $n: enter the amount as a number, for example 3500.");
-                $lines[] = [$label, $kind, 0, $amount];
+                $lines[] = [$label, $kind, 0, $amount, $note];
             } else {
                 $rate = $l['rate'] ?? '';
                 if (!is_numeric($rate) || $rate < 0 || $rate > 1000) fail(422, "Charge $n: enter a percentage, for example 15.");
-                $lines[] = [$label, $kind, round((float) $rate, 4), 0];
+                $lines[] = [$label, $kind, round((float) $rate, 4), 0, $note];
             }
         }
         $rates = [];
@@ -777,8 +849,8 @@ switch ($action) {
         if ($enabled && !$lines) fail(422, 'Add at least one charge before showing the calculator to customers.');
         db()->beginTransaction();
         db()->exec('DELETE FROM calc_lines');
-        $insert = db()->prepare('INSERT INTO calc_lines (position, label, kind, rate, amount_cents) VALUES (?, ?, ?, ?, ?)');
-        foreach ($lines as $i => [$label, $kind, $rate, $amount]) $insert->execute([$i, $label, $kind, $rate, $amount]);
+        $insert = db()->prepare('INSERT INTO calc_lines (position, label, kind, rate, amount_cents, note) VALUES (?, ?, ?, ?, ?, ?)');
+        foreach ($lines as $i => [$label, $kind, $rate, $amount, $note]) $insert->execute([$i, $label, $kind, $rate, $amount, $note]);
         save_setting('calc_enabled', $enabled ? '1' : '0');
         save_setting('calc_rates', json_encode($rates));
         save_setting('calc_note', text_field('note', 600));

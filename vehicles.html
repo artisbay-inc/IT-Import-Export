@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vehicles For Sale — IT Import &amp; Export CC</title>
-  <meta name="description" content="Quality used vehicle imports for sale in Walvis Bay, Namibia — cleared and ready to drive. Filter by brand and body type." />
+  <meta name="description" content="Quality used vehicle imports for sale in Walvis Bay, Namibia — cleared and ready to drive. Search by make, model, body type, year and price." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.v2.css?v=billing6" />
+  <link rel="stylesheet" href="/styles.v2.css?v=cars1" />
   <script>/* Theme before first paint: saved choice, else the system setting. */
   (function(){var t;try{t=localStorage.getItem('iti-theme');}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
@@ -43,154 +43,91 @@
 
   <section class="cl-section">
     <div class="cl-shell">
-      <div class="cl-stock-more">
-        <button type="button" class="btn btn-outline-dark cl-search-trigger">Search Vehicles</button>
-      </div>
-
-      <!-- ===== SEARCH VEHICLES MODAL (STOCK PAGE ONLY) ===== -->
-      <div class="cl-search-modal-backdrop" id="cl-search-backdrop" aria-hidden="true"></div>
-      <div class="cl-search-modal" id="cl-search-modal" role="dialog" aria-modal="true" aria-labelledby="cl-search-modal-title">
-        <button type="button" class="cl-search-modal-close" id="cl-search-close" aria-label="Close search">&times;</button>
-        <h2 id="cl-search-modal-title">Search Vehicles</h2>
-        <p class="cl-search-modal-sub">Find a vehicle by brand and model, then see what's available.</p>
-        <div class="cl-form-group">
-          <label for="cl-search-brand">Brand</label>
-          <select id="cl-search-brand">
-            <option value="all">All Brands</option>
-            <option value="toyota">Toyota</option>
-            <option value="nissan">Nissan</option>
-            <option value="honda">Honda</option>
-          </select>
+      <form class="cl-veh-bar" id="veh-filters" role="search" aria-label="Search vehicles">
+        <div class="cl-form-group cl-veh-q">
+          <label for="veh-q">Search</label>
+          <input id="veh-q" type="search" placeholder="Make, model, colour…" autocomplete="off" />
         </div>
         <div class="cl-form-group">
-          <label for="cl-search-model">Model</label>
-          <select id="cl-search-model" disabled>
-            <option value="all">Select a brand first</option>
-          </select>
+          <label for="veh-make">Make</label>
+          <select id="veh-make"><option value="">All makes</option></select>
         </div>
         <div class="cl-form-group">
-          <label for="cl-search-type">Body Type</label>
-          <select id="cl-search-type">
-            <option value="all">All Types</option>
-            <option value="suv">SUV / 4x4</option>
-            <option value="sedan">Sedan</option>
-            <option value="hatchback">Hatchback</option>
-            <option value="bakkie">Bakkie</option>
+          <label for="veh-model">Model</label>
+          <select id="veh-model"><option value="">All models</option></select>
+        </div>
+        <div class="cl-form-group">
+          <label for="veh-body">Body type</label>
+          <select id="veh-body"><option value="">All types</option></select>
+        </div>
+        <div class="cl-form-group">
+          <label for="veh-year">Year</label>
+          <select id="veh-year"><option value="">Any year</option></select>
+        </div>
+        <div class="cl-form-group">
+          <label for="veh-price">Price</label>
+          <select id="veh-price"><option value="">Any price</option></select>
+        </div>
+        <div class="cl-form-group">
+          <label for="veh-trans">Gearbox</label>
+          <select id="veh-trans"><option value="">Any</option></select>
+        </div>
+        <div class="cl-form-group">
+          <label for="veh-sort">Sort by</label>
+          <select id="veh-sort">
+            <option value="new">Newest listed</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="year-desc">Year: newest first</option>
+            <option value="km-asc">Mileage: lowest first</option>
           </select>
         </div>
-        <button type="button" class="btn btn-primary btn-full" id="cl-search-submit">Search Vehicles</button>
+      </form>
+      <div class="cl-veh-count">
+        <p id="veh-count" aria-live="polite"></p>
+        <button type="button" class="cl-linkbtn" id="veh-clear" hidden>Clear filters</button>
       </div>
 
-      <div class="cl-stock-filters">
-        <div class="cl-filter-row">
-          <span class="cl-filter-row-label">Brand</span>
-          <div class="cl-stock-filter" role="group" aria-label="Filter by brand">
-            <button type="button" class="is-active" data-filter-group="brand" data-filter="all">All Brands</button>
-            <button type="button" data-filter-group="brand" data-filter="toyota">Toyota</button>
-            <button type="button" data-filter-group="brand" data-filter="nissan">Nissan</button>
-            <button type="button" data-filter-group="brand" data-filter="honda">Honda</button>
-          </div>
-        </div>
-        <div class="cl-filter-row">
-          <span class="cl-filter-row-label">Body Type</span>
-          <div class="cl-stock-filter" role="group" aria-label="Filter by body type">
-            <button type="button" class="is-active" data-filter-group="type" data-filter="all">All Types</button>
-            <button type="button" data-filter-group="type" data-filter="suv">SUV / 4x4</button>
-            <button type="button" data-filter-group="type" data-filter="sedan">Sedan</button>
-            <button type="button" data-filter-group="type" data-filter="hatchback">Hatchback</button>
-            <button type="button" data-filter-group="type" data-filter="bakkie">Bakkie</button>
-          </div>
-        </div>
+      <p class="cl-muted" id="veh-loading">Loading the cars in stock…</p>
+      <div class="cl-stock-grid" id="veh-grid"></div>
+
+      <div class="cl-card cl-veh-none" id="veh-none" hidden>
+        <h2>New stock is on its way</h2>
+        <p>There are no cars listed right now. Tell us what you are looking for and we will let you know as soon as it arrives.</p>
+        <a href="/contact" class="btn btn-primary">Tell us what you need</a>
       </div>
-
-      <div class="cl-stock-grid">
-        <article class="cl-car-card" data-brand="toyota" data-type="bakkie" data-model="hilux">
-          <div class="cl-car-image">
-            <img src="https://images.unsplash.com/photo-1551830820-330a71b99659?w=700&q=80" alt="Toyota Hilux double-cab pickup" loading="lazy" />
-            <span class="cl-car-badge">Available</span>
-          </div>
-          <div class="cl-car-info">
-            <div class="cl-car-year">2017 · RHD · Toyota</div>
-            <h3>Toyota Hilux 2.4 D4D</h3>
-            <div class="cl-car-specs"><span>Diesel</span><span>Manual</span><span>4x4</span></div>
-            <div class="cl-car-footer"><span class="cl-car-price">N$ 289,000</span><span>Enquire →</span></div>
-          </div>
-        </article>
-
-        <article class="cl-car-card" data-brand="toyota" data-type="suv" data-model="landcruiser-prado">
-          <div class="cl-car-image">
-            <img src="https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=700&q=80" alt="Toyota Land Cruiser Prado SUV" loading="lazy" />
-            <span class="cl-car-badge">Available</span>
-          </div>
-          <div class="cl-car-info">
-            <div class="cl-car-year">2016 · RHD · Toyota</div>
-            <h3>Toyota Land Cruiser Prado</h3>
-            <div class="cl-car-specs"><span>2700cc</span><span>Automatic</span><span>4x4</span></div>
-            <div class="cl-car-footer"><span class="cl-car-price">N$ 345,000</span><span>Enquire →</span></div>
-          </div>
-        </article>
-
-        <article class="cl-car-card" data-brand="nissan" data-type="suv" data-model="x-trail">
-          <div class="cl-car-image">
-            <img src="https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=700&q=80" alt="Nissan X-Trail crossover SUV" loading="lazy" />
-            <span class="cl-car-badge reserved">Reserved</span>
-          </div>
-          <div class="cl-car-info">
-            <div class="cl-car-year">2015 · RHD · Nissan</div>
-            <h3>Nissan X-Trail</h3>
-            <div class="cl-car-specs"><span>2000cc</span><span>Automatic</span><span>AWD</span></div>
-            <div class="cl-car-footer"><span class="cl-car-price">N$ 198,000</span><span>Enquire →</span></div>
-          </div>
-        </article>
-
-        <article class="cl-car-card" data-brand="toyota" data-type="hatchback" data-model="vitz">
-          <div class="cl-car-image">
-            <img src="https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?w=700&q=80" alt="Toyota Vitz hatchback" loading="lazy" />
-            <span class="cl-car-badge">Available</span>
-          </div>
-          <div class="cl-car-info">
-            <div class="cl-car-year">2014 · RHD · Toyota</div>
-            <h3>Toyota Vitz</h3>
-            <div class="cl-car-specs"><span>1300cc</span><span>Automatic</span><span>Hatchback</span></div>
-            <div class="cl-car-footer"><span class="cl-car-price">N$ 98,000</span><span>Enquire →</span></div>
-          </div>
-        </article>
-
-        <article class="cl-car-card" data-brand="toyota" data-type="sedan">
-          <div class="cl-car-image">
-            <img src="https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=700&q=80" alt="Toyota Mark X sedan" loading="lazy" />
-            <span class="cl-car-badge">Available</span>
-          </div>
-          <div class="cl-car-info">
-            <div class="cl-car-year">2015 · RHD · Toyota</div>
-            <h3>Toyota Mark X</h3>
-            <div class="cl-car-specs"><span>2500cc</span><span>Automatic</span><span>Sedan</span></div>
-            <div class="cl-car-footer"><span class="cl-car-price">N$ 175,000</span><span>Enquire →</span></div>
-          </div>
-        </article>
-
-        <article class="cl-car-card" data-brand="honda" data-type="sedan">
-          <div class="cl-car-image">
-            <img src="https://images.unsplash.com/photo-1619767886558-efdc259cde1a?w=700&q=80" alt="Honda Ballade sedan" loading="lazy" />
-            <span class="cl-car-badge">Available</span>
-          </div>
-          <div class="cl-car-info">
-            <div class="cl-car-year">2018 · RHD · Honda</div>
-            <h3>Honda Ballade</h3>
-            <div class="cl-car-specs"><span>1500cc</span><span>Automatic</span><span>Sedan</span></div>
-            <div class="cl-car-footer"><span class="cl-car-price">N$ 155,000</span><span>Enquire →</span></div>
-          </div>
-        </article>
-      </div>
-
-      <p class="cl-stock-empty" id="cl-stock-empty" hidden>No vehicles match that combination right now — <a href="/contact">ask us directly</a>, our full stock changes weekly.</p>
+      <p class="cl-stock-empty" id="veh-nomatch" hidden>No cars match that search. <button type="button" class="cl-linkbtn" data-veh-clear>Clear filters</button> or <a href="/contact">ask us directly</a>, our stock changes every week.</p>
 
       <div class="cl-stock-more">
-        <a href="/contact" class="btn btn-outline-dark">Ask About Full Stock List</a>
+        <a href="/contact" class="btn btn-outline-dark">Looking for a specific car? Ask us</a>
         <a data-calc-link hidden href="/calculator" class="btn btn-outline-dark">Estimate Clearing Costs</a>
       </div>
     </div>
   </section>
+
+  <dialog class="cl-veh-dialog" id="veh-dialog" aria-labelledby="veh-d-title">
+    <button type="button" class="cl-search-modal-close" id="veh-d-close" aria-label="Close">&times;</button>
+    <div class="cl-veh-gallery">
+      <div class="cl-veh-main">
+        <img id="veh-d-img" alt="" />
+        <button type="button" class="cl-veh-nav cl-veh-prev" id="veh-d-prev" aria-label="Previous photo">&#8249;</button>
+        <button type="button" class="cl-veh-nav cl-veh-next" id="veh-d-next" aria-label="Next photo">&#8250;</button>
+        <span class="cl-veh-counter" id="veh-d-counter"></span>
+      </div>
+      <div class="cl-veh-thumbs" id="veh-d-thumbs"></div>
+    </div>
+    <div class="cl-veh-body">
+      <p class="cl-car-year" id="veh-d-sub"></p>
+      <h2 id="veh-d-title"></h2>
+      <p class="cl-veh-price" id="veh-d-price"></p>
+      <dl class="cl-veh-specs" id="veh-d-specs"></dl>
+      <p class="cl-veh-desc" id="veh-d-desc"></p>
+      <div class="cl-veh-actions">
+        <a class="btn btn-primary" id="veh-d-ask" href="/contact">Ask about this car</a>
+        <a class="btn btn-outline-dark" data-calc-link hidden href="/calculator">Estimate clearing costs</a>
+      </div>
+    </div>
+  </dialog>
 
   <footer class="cl-footer">
     <div class="cl-shell cl-footer-inner">
@@ -199,6 +136,7 @@
     </div>
   </footer>
 
-  <script src="/main.js?v=billing6"></script>
+  <script src="/main.js?v=cars1"></script>
+  <script src="/assets/vehicles.js?v=cars1"></script>
 </body>
 </html>

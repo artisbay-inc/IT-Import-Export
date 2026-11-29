@@ -207,7 +207,16 @@ function migrate(PDO $pdo): void
         'chassis_no' => "TEXT NOT NULL DEFAULT ''",
         'color' => "TEXT NOT NULL DEFAULT ''",
         'condition' => "TEXT NOT NULL DEFAULT ''",
+        // Shown on the public Vehicles page (only when show_on_site = 1 and in stock).
+        'body_type' => "TEXT NOT NULL DEFAULT ''",
+        'transmission' => "TEXT NOT NULL DEFAULT ''",
+        'fuel' => "TEXT NOT NULL DEFAULT ''",
+        'description' => "TEXT NOT NULL DEFAULT ''",
+        'show_on_site' => 'INTEGER NOT NULL DEFAULT 0',
+        'photos' => "TEXT NOT NULL DEFAULT '[]'",
     ]);
+    // A short "what's included" line under each calculator charge.
+    add_columns($pdo, 'calc_lines', ['note' => "TEXT NOT NULL DEFAULT ''"]);
 
     // First run: create the admin login from config.
     $hasAdmin = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
@@ -524,3 +533,55 @@ function send_mail(string $to, string $subject, string $body, string $replyTo = 
     if ($replyTo !== '' && valid_email($replyTo)) $headers[] = 'Reply-To: ' . $replyTo;
     return @mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $body, implode("\r\n", $headers));
 }
+
+// ── Car photos ─────────────────────────────────────────────────────────────
+// Stored next to the database (outside public_html) and served through
+// api/index.php?action=photo, so nothing uploaded can ever run as code.
+
+const PHOTO_TYPES = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+const PHOTOS_PER_CAR = 12;
+
+function photo_dir(): string
+{
+    $dir = config()['photos_dir'] ?? dirname(config()['db_path']) . '/photos';
+    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) fail(500, 'Could not create the photo folder.');
+    return $dir;
+}
+
+function valid_photo_name(string $name): bool
+{
+    return (bool) preg_match('/^[0-9a-f]{32}\.(jpg|png|webp)$/', $name);
+}
+
+/** Saves a data: URL or base64 image; returns its file name. */
+function save_photo(string $data): string
+{
+    $data = preg_replace('#^data:image/[a-z]+;base64,#', '', $data) ?? '';
+    $bytes = base64_decode($data, true);
+    if ($bytes === false || $bytes === '') fail(422, 'That photo could not be read. Try a JPG or PNG picture.');
+    if (strlen($bytes) > PHOTO_MAX_BYTES) fail(422, 'That photo is too big (4 MB at most).');
+    $info = @getimagesizefromstring($bytes);
+    if (!$info || !isset(PHOTO_TYPES[$info[2]])) fail(422, 'Only JPG, PNG or WebP pictures can be added.');
+    if ($info[0] < 200 || $info[1] < 150) fail(422, 'That picture is too small. Use a photo at least 200 × 150 pixels.');
+    $name = bin2hex(random_bytes(16)) . '.' . PHOTO_TYPES[$info[2]];
+    if (file_put_contents(photo_dir() . '/' . $name, $bytes, LOCK_EX) === false) fail(500, 'Could not save the photo.');
+    return $name;
+}
+
+function delete_photo_file(string $name): void
+{
+    if (valid_photo_name($name)) @unlink(photo_dir() . '/' . $name);
+}
+
+function item_photos(array $item): array
+{
+    $list = json_decode((string) ($item['photos'] ?? '[]'), true);
+    return is_array($list) ? array_values(array_filter($list, fn ($n) => is_string($n) && valid_photo_name($n))) : [];
+}
+
+function photo_url(string $name): string
+{
+    return '/api/index.php?action=photo&f=' . $name;
+}
+

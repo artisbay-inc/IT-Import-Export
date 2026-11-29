@@ -11,6 +11,8 @@
 return [
     // SQLite database file. Keep it next to this config, outside public_html.
     'db_path' => __DIR__ . '/site.sqlite',
+    // Car photos uploaded in the admin (default: a "photos" folder next to the database).
+    // 'photos_dir' => __DIR__ . '/photos',
 
     'admin_name' => 'Admin',
     'admin_email' => 'admin@example.com',

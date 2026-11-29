@@ -14,7 +14,7 @@ window.ITIE_CALC = {
       else if (l.kind === "percent_value") cents = Math.round(valueCents * (Number(l.rate) || 0) / 100);
       else if (l.kind === "percent_running") cents = Math.round((valueCents + charges) * (Number(l.rate) || 0) / 100);
       charges += cents;
-      return { label: l.label, kind: l.kind, rate: Number(l.rate) || 0, cents };
+      return { label: l.label, kind: l.kind, rate: Number(l.rate) || 0, cents, note: l.note || "" };
     });
     return { rows, charges, total: valueCents + charges };
   },

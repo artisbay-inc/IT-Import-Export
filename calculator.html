@@ -7,7 +7,7 @@
   <meta name="description" content="Estimate the duty, VAT and clearing fees for importing a used car through Walvis Bay, Namibia." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.v2.css?v=billing6" />
+  <link rel="stylesheet" href="/styles.v2.css?v=cars1" />
   <script>/* Theme before first paint: saved choice, else the system setting. */
   (function(){var t;try{t=localStorage.getItem('iti-theme');}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
@@ -68,7 +68,7 @@
         </form>
 
         <div class="cl-card" aria-live="polite">
-          <h2>Estimated costs</h2>
+          <h2>Cost breakdown</h2>
           <dl class="cl-totals cl-calc-result" id="calc-result"></dl>
           <p class="cl-muted cl-small" id="calc-note"></p>
           <a href="/contact" class="btn btn-outline">Get an exact quote</a>
@@ -84,8 +84,8 @@
     </div>
   </footer>
 
-  <script src="/main.js?v=billing6"></script>
-  <script src="/assets/calc.js?v=billing6"></script>
+  <script src="/main.js?v=cars1"></script>
+  <script src="/assets/calc.js?v=cars1"></script>
   <script>
   (() => {
     const $ = (s) => document.querySelector(s);
@@ -113,13 +113,14 @@
       const value = Math.round(entered * rate);
       if (code) $("#calc-converted").textContent = `${code} ${(entered / 100).toLocaleString("en-US")} ≈ ${ITIE_CALC.money(value, cfg.currency)} (1 ${code} = ${cfg.currency} ${rate})`;
       const r = ITIE_CALC.compute(value, cfg.lines);
-      const add = (t, v, cls = "", hint = "") => {
+      const add = (t, v, cls = "", hint = "", note = "") => {
         const dt = el("dt", cls, t);
         if (hint) dt.append(el("small", "", hint));
+        if (note) dt.append(el("small", "cl-calc-incl", `Includes: ${note}`));
         out.append(dt, el("dd", cls, v));
       };
       add("Value of the car", ITIE_CALC.money(value, cfg.currency));
-      r.rows.forEach((row) => add(row.label, ITIE_CALC.money(row.cents, cfg.currency), "", ITIE_CALC.describe(row, cfg.currency)));
+      r.rows.forEach((row) => add(row.label, ITIE_CALC.money(row.cents, cfg.currency), "", ITIE_CALC.describe(row, cfg.currency), row.note));
       add("Duty, VAT and fees", ITIE_CALC.money(r.charges, cfg.currency), "cl-totals-grand");
       add("Car plus clearing", ITIE_CALC.money(r.total, cfg.currency));
     }

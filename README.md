@@ -13,8 +13,11 @@ swap in your own branding, colors, and content before use.
 - **Clearing** — customs clearing & documentation services
 - **Forwarding & Delivery** — consolidation, bonded storage, nationwide and
   cross-border delivery, with a schematic coverage map
-- **Vehicles** — filterable stock grid (brand, body type) plus a header-level
-  "Search Vehicles" modal with cascading brand → model dropdowns
+- **Vehicles** — the cars from Admin → Inventory that are switched on ("Show
+  on website") and in stock, with photos, search, filters (make, model, body
+  type, year, price, gearbox), sorting, a detail view and "Ask about this car".
+  Photos are stored next to the database (outside public_html) and served by
+  `api/index.php?action=photo`.
 - **About** — stats, trusted-by, why-us grid, team section
 - **Contact** — direct contact list and a quote-request form
 
