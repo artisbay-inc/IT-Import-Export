@@ -572,9 +572,10 @@ a { text-decoration: none; color: inherit; }
 .cl-corridor-list h3 { font-size: 1rem; margin: 0 0 0.3rem; }
 .cl-corridor-list p { font-size: 0.85rem; color: var(--muted); margin: 0; line-height: 1.5; }
 
-/* Coverage map: schematic (not geographically precise) — ocean + coastline
-   + landmass, Walvis Bay sitting at the bay notch, routes fanning inland
-   toward each destination. */
+/* Coverage map: real country borders (Natural Earth 1:50m, projected to the
+   400x400 viewBox for 10.6-33E, 8.4-29.6S). Each point's left/top % is its
+   real position in that box: Walvis Bay, Windhoek, Gaborone (Botswana),
+   Lusaka (Zambia), Lubango (Angola). */
 .cl-map-card {
   position: relative;
   aspect-ratio: 1 / 1;
@@ -644,11 +645,22 @@ a { text-decoration: none; color: inherit; }
   box-shadow: 0 0 0 5px rgba(50, 56, 173, 0.2);
 }
 
-.cl-pt-walvisbay { left: 24%; top: 85%; }
-.cl-pt-windhoek { left: 50%; top: 63%; }
-.cl-pt-botswana { left: 80%; top: 65%; }
-.cl-pt-zambia { left: 73%; top: 33%; }
-.cl-pt-angola { left: 40%; top: 24%; }
+.cl-map-country {
+  fill: #e1e6f5;
+  stroke: #fff;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.cl-map-country.is-served { fill: #c9d3f6; }
+.cl-map-country.is-home { fill: #aebdf1; }
+
+/* The dot sits exactly on the point; the name goes beside it. */
+.cl-map-point { transform: translate(-0.3rem, -50%); }
+.cl-pt-walvisbay { left: 17.4%; top: 68.7%; flex-direction: column; transform: translate(-50%, -0.45rem); }
+.cl-pt-windhoek { left: 28.9%; top: 66.9%; flex-direction: column-reverse; transform: translate(-50%, calc(-100% + 0.3rem)); }
+.cl-pt-botswana { left: 68.4%; top: 76.7%; }
+.cl-pt-zambia { left: 79.1%; top: 33%; }
+.cl-pt-angola { left: 12.9%; top: 30.8%; }
 
 /* ===== WHY US ===== */
 .cl-why-grid {
@@ -984,7 +996,9 @@ html.modal-open, body.modal-open { overflow: hidden; height: 100%; }
 [data-theme="dark"] .cl-team-link:hover { background: rgba(139, 146, 255, 0.18); }
 
 [data-theme="dark"] .cl-map-card { background: linear-gradient(160deg, #161a28 0%, #1b2036 55%); }
-[data-theme="dark"] .cl-map-land path { fill: #2a3156; }
+[data-theme="dark"] .cl-map-country { fill: #232941; stroke: #161a28; }
+[data-theme="dark"] .cl-map-country.is-served { fill: #2d355d; }
+[data-theme="dark"] .cl-map-country.is-home { fill: #3b4682; }
 [data-theme="dark"] .cl-map-grid {
   background-image:
     linear-gradient(rgba(139, 146, 255, 0.1) 1px, transparent 1px),
