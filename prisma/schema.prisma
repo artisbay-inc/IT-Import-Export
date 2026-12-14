@@ -1,0 +1,205 @@
+// Start-Auction platform — data model (Prisma 7, PostgreSQL)
+//
+// Three account levels:
+//   superadmin  Artisbay staff: manages dealer companies and the auction data feed
+//   dealer      staff of a dealer company: manages its members and places their bids
+//   member      end customer of a dealer company: searches lots, watches, sends bid requests
+//
+// Auction lots come only from the data feed (CSV from the supplier, or the sample file).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  superadmin
+  dealer
+  member
+}
+
+enum LotStatus {
+  upcoming
+  sold
+  unsold
+  cancelled
+}
+
+enum BidStatus {
+  pending   // sent by the member, waiting for the dealer
+  placed    // the dealer placed it at the auction
+  declined  // the dealer did not place it
+  won       // bought at the auction
+  lost      // someone else bought it, or it did not sell
+  cancelled // the member withdrew it before the dealer acted
+}
+
+model Company {
+  id            Int          @id @default(autoincrement())
+  name          String
+  country       String       @default("")
+  city          String       @default("")
+  phone         String       @default("")
+  email         String       @default("")
+  seats         Int          @default(10)
+  monthlyFeeJpy Int          @default(0)
+  active        Boolean      @default(true)
+  notes         String       @default("")
+  isHouse       Boolean      @default(false) // Artisbay's own direct customers
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  users         User[]
+  bids          BidRequest[]
+}
+
+model User {
+  id             Int          @id @default(autoincrement())
+  email          String       @unique
+  name           String
+  phone          String       @default("")
+  country        String       @default("")
+  role           Role
+  companyId      Int?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  passwordHash   String?      // null until the person sets it from their setup link
+  active         Boolean      @default(true)
+  accessUntil    DateTime?    // members only: last day of their membership
+  sessionVersion Int          @default(1) // bump to sign the person out everywhere
+  lastLoginAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  watches        Watch[]
+  bids           BidRequest[] @relation("BidMember")
+  decisions      BidRequest[] @relation("BidDecider")
+  tokens         AuthToken[]
+
+  @@index([companyId, role])
+}
+
+// One-time links: first password ("setup") or a new one ("reset").
+model AuthToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  purpose   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Lot {
+  id            Int          @id @default(autoincrement())
+  source        String       @default("sample")
+  externalId    String
+  lotNo         String
+  auctionHouse  String
+  auctionDate   DateTime     @db.Date
+  make          String
+  model         String
+  chassisCode   String       @default("")
+  grade         String       @default("")
+  year          Int?
+  mileageKm     Int?
+  engineCc      Int?
+  transmission  String       @default("")
+  fuel          String       @default("")
+  color         String       @default("")
+  bodyType      String       @default("")
+  steering      String       @default("")
+  score         String       @default("")
+  scoreValue    Float?       // for sorting and "score at least"
+  interiorScore String       @default("")
+  startPriceJpy Int?
+  soldPriceJpy  Int?
+  status        LotStatus    @default(upcoming)
+  equipment     String       @default("")
+  notes         String       @default("")
+  photos        String[]     @default([])
+  sheetUrl      String       @default("")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  watches       Watch[]
+  bids          BidRequest[]
+
+  @@unique([source, externalId])
+  @@index([auctionDate])
+  @@index([make, model])
+  @@index([status, auctionDate])
+}
+
+model Watch {
+  userId    Int
+  lotId     Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lot       Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, lotId])
+}
+
+model BidRequest {
+  id          Int       @id @default(autoincrement())
+  memberId    Int
+  member      User      @relation("BidMember", fields: [memberId], references: [id], onDelete: Cascade)
+  companyId   Int
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lotId       Int
+  lot         Lot       @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  maxBidJpy   Int
+  memberNote  String    @default("")
+  status      BidStatus @default(pending)
+  dealerNote  String    @default("")
+  finalPriceJpy Int?
+  decidedById Int?
+  decidedBy   User?     @relation("BidDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([companyId, status])
+  @@index([memberId])
+}
+
+model FeedRun {
+  id         Int       @id @default(autoincrement())
+  source     String
+  fileName   String    @default("")
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  status     String    @default("running") // running | done | failed
+  rows       Int       @default(0)
+  created    Int       @default(0)
+  updated    Int       @default(0)
+  skipped    Int       @default(0)
+  message    String    @default("")
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?
+  companyId Int?
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
+// Failed sign-ins, for rate limiting.
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

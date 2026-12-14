@@ -1,0 +1,42 @@
+{
+  "name": "start-auction-platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "feed:sample": "tsx scripts/make-sample-csv.ts",
+    "feed:import": "tsx scripts/feed-import.ts",
+    "feed:pull": "tsx scripts/feed-pull.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.8.0",
+    "@prisma/client": "7.8.0",
+    "bcryptjs": "3.0.3",
+    "jose": "6.2.3",
+    "next": "16.2.9",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.18",
+    "@types/bcryptjs": "3.0.0",
+    "@types/node": "22.19.3",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "dotenv": "17.4.2",
+    "eslint": "9.39.2",
+    "eslint-config-next": "16.2.9",
+    "prisma": "7.8.0",
+    "tailwindcss": "4.1.18",
+    "tsx": "4.22.4",
+    "typescript": "5.9.3"
+  }
+}
